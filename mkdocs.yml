@@ -169,3 +169,6 @@ extra_javascript:
   - assets/javascript/preview.js
   - assets/javascript/sponsor.js
   - assets/javascript/counter-choice.js
+  - assets/javascript/vendor/jquery.min.js
+  - assets/javascript/vendor/jantiscrape.js
+  - assets/javascript/legal-mail.js
