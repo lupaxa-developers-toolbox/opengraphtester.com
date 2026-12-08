@@ -1,7 +1,7 @@
 import { hostIsPublic, normaliseUrl } from "./guard.js";
 import { parseDocument } from "./parse.js";
 
-const USER_AGENT = "OpenGraphTester (+https://github.com/lupaxa-developers-toolbox/opengraphtester.com)";
+const USER_AGENT = "OpenGraphTester (+https://github.com/lupaxa-web-toolbox/opengraphtester.com)";
 const PAGE_BYTES = 131072;
 const MAX_REDIRECTS = 5;
 

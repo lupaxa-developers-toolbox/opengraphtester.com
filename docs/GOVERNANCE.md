@@ -1,6 +1,6 @@
 <p align="center">
-    <a href="https://github.com/lupaxa-developers-toolbox">
-        <img src="https://raw.githubusercontent.com/the-lupaxa-project/brand-assets/master/logos/organisations/developers-toolbox/readme-logo.png" alt="Organisation Logo" />
+    <a href="https://github.com/lupaxa-web-toolbox">
+        <img src="https://raw.githubusercontent.com/the-lupaxa-project/brand-assets/master/logos/organisations/web-toolbox/readme-logo.png" alt="Organisation Logo" />
     </a>
 </p>
 

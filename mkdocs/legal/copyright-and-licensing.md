@@ -21,7 +21,7 @@ title: Copyright and Licensing
     The Lupaxa Project holds the copyright in this website. The source of opengraphtester.com is published under the MIT licence in that repository. The licence lets you use, copy, and change the files it covers, if you keep the copyright
     notice and the permission notice with those files. The footer line, including the words "All rights reserved.", records the claim. It does not withdraw the MIT permission for the files in this repository.
 
-    <a href="https://github.com/lupaxa-developers-toolbox/opengraphtester.com/blob/master/LICENCE" target="_blank" rel="noopener noreferrer">MIT licence for this website</a>
+    <a href="https://github.com/lupaxa-web-toolbox/opengraphtester.com/blob/master/LICENCE" target="_blank" rel="noopener noreferrer">MIT licence for this website</a>
 
     ### Other Material
 

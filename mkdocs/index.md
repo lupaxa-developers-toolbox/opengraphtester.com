@@ -2,7 +2,7 @@
     <img
         class="lupaxa-hero-logo"
         src="assets/images/logo.png"
-        alt="Developers Toolbox"/>
+        alt="Web Toolbox"/>
     <h1 class="lupaxa-hero-title">
         Open Graph Tester
     </h1>

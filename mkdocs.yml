@@ -12,8 +12,8 @@ site_author: The Lupaxa Project
 
 site_url: https://opengraphtester.com/
 
-repo_name: lupaxa-developers-toolbox/opengraphtester.com
-repo_url: https://github.com/lupaxa-developers-toolbox/opengraphtester.com
+repo_name: lupaxa-web-toolbox/opengraphtester.com
+repo_url: https://github.com/lupaxa-web-toolbox/opengraphtester.com
 
 extra:
   generator: false
