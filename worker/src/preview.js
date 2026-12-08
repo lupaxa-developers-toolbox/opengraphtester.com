@@ -5,37 +5,79 @@ const USER_AGENT = "OpenGraphTester (+https://github.com/lupaxa-web-toolbox/open
 const PAGE_BYTES = 131072;
 const MAX_REDIRECTS = 5;
 
-const CORS = {
-  "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, OPTIONS",
-  "access-control-allow-headers": "Content-Type",
-  "cache-control": "no-store",
-  "x-content-type-options": "nosniff",
-};
+const SITE_ORIGINS = new Set([
+  "https://opengraphtester.com",
+  "https://www.opengraphtester.com",
+]);
 
 /**
  * @param {Request} request
  * @param {{ fetch?: typeof fetch }} [deps]
  */
 export async function handlePreview(request, deps = {}) {
-  if (request.method === "OPTIONS") return json(null, 204);
-  if (request.method !== "GET") return json({ ok: false, error: "Use GET." }, 405);
+  const caller = callerOrigin(request);
+  if (!caller) return json({ ok: false, error: "Open this preview on opengraphtester.com." }, 403);
+  if (request.method === "OPTIONS") return json(null, 204, caller);
+  if (request.method !== "GET") return json({ ok: false, error: "Use GET." }, 405, caller);
 
   const target = new URL(request.url).searchParams.get("url");
   if (target === null || target.trim() === "") {
-    return json({ ok: false, error: "A URL was not provided." }, 400);
+    return json({ ok: false, error: "A URL was not provided." }, 400, caller);
   }
 
   const parsed = normaliseUrl(target);
-  if ("error" in parsed) return json({ ok: false, error: parsed.error }, 400);
+  if ("error" in parsed) return json({ ok: false, error: parsed.error }, 400, caller);
 
   const page = await fetchHtml(parsed.url, deps.fetch ?? fetch);
-  if ("error" in page) return json({ ok: false, error: page.error }, page.status);
+  if ("error" in page) return json({ ok: false, error: page.error }, page.status, caller);
 
   const graph = parseDocument(page.html, page.finalUrl);
-  if (!graph) return json({ ok: false, error: "No open graph tags found." }, 422);
+  if (!graph) return json({ ok: false, error: "No open graph tags found." }, 422, caller);
 
-  return json({ ok: true, finalUrl: page.finalUrl, ...graph }, 200);
+  return json({ ok: true, finalUrl: page.finalUrl, ...graph }, 200, caller);
+}
+
+/**
+ * The live worker only answers the public site. A local worker also answers
+ * a page served from localhost, which is how `make mkdocs-serve` calls it.
+ *
+ * @param {Request} request
+ * @returns {string}
+ */
+function callerOrigin(request) {
+  const origin = request.headers.get("origin");
+  if (origin) return isAllowedCaller(origin, request) ? origin : "";
+  const referer = request.headers.get("referer");
+  if (!referer) return "";
+  try {
+    const refererOrigin = new URL(referer).origin;
+    return isAllowedCaller(refererOrigin, request) ? refererOrigin : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * @param {string} origin
+ * @param {Request} request
+ */
+function isAllowedCaller(origin, request) {
+  if (SITE_ORIGINS.has(origin)) return true;
+  if (!isLocalWorker(request)) return false;
+  try {
+    const url = new URL(origin);
+    return url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @param {Request} request
+ */
+function isLocalWorker(request) {
+  const hostname = new URL(request.url).hostname;
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
 }
 
 /**
@@ -276,13 +318,17 @@ async function cancel(response) {
 /**
  * @param {unknown} body
  * @param {number} status
+ * @param {string} [origin]
  */
-function json(body, status) {
-  return new Response(body === null ? null : JSON.stringify(body), {
-    status,
-    headers: {
-      ...CORS,
-      "content-type": "application/json; charset=utf-8",
-    },
-  });
+function json(body, status, origin) {
+  const headers = {
+    "access-control-allow-methods": "GET, OPTIONS",
+    "access-control-allow-headers": "Content-Type",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    vary: "Origin",
+  };
+  if (origin) headers["access-control-allow-origin"] = origin;
+  if (body !== null) headers["content-type"] = "application/json; charset=utf-8";
+  return new Response(body === null ? null : JSON.stringify(body), { status, headers });
 }

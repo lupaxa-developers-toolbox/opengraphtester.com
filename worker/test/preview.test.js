@@ -3,6 +3,12 @@ import test from "node:test";
 
 import worker, { handlePreview } from "../src/index.js";
 
+function siteRequest(url, init = {}) {
+  const headers = new Headers(init.headers);
+  if (!headers.has("origin")) headers.set("origin", "https://opengraphtester.com");
+  return new Request(url, { ...init, headers });
+}
+
 const HTML = `<!doctype html><html><head>
 <title>Example</title>
 <meta property="og:title" content="Shared title">
@@ -16,7 +22,7 @@ test("returns Open Graph and Twitter Card tags for a public page", async () => {
     "https://cloudflare-dns.com/dns-query": dns("93.184.216.34"),
   });
 
-  const response = await handlePreview(new Request("https://worker.test/api/preview?url=https://example.com/post"), { fetch });
+  const response = await handlePreview(siteRequest("https://worker.test/api/preview?url=https://example.com/post"), { fetch });
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.ok, true);
@@ -32,7 +38,7 @@ test("returns Open Graph and Twitter Card tags for a public page", async () => {
 
 test("does not fetch a literal private address", async () => {
   const response = await handlePreview(
-    new Request("https://worker.test/api/preview?url=http://169.254.169.254/latest/meta-data/"),
+    siteRequest("https://worker.test/api/preview?url=http://169.254.169.254/latest/meta-data/"),
     { fetch: () => { throw new Error("fetch should not run"); } },
   );
   assert.equal(response.status, 400);
@@ -44,7 +50,7 @@ test("does not fetch when DNS answers with a private address", async () => {
   const { fetch, calls } = mockFetch({
     "https://cloudflare-dns.com/dns-query": dns("192.168.1.20"),
   });
-  const response = await handlePreview(new Request("https://worker.test/api/preview?url=http://rebind.example/"), { fetch });
+  const response = await handlePreview(siteRequest("https://worker.test/api/preview?url=http://rebind.example/"), { fetch });
   assert.equal(response.status, 400);
   assert.equal(calls.some((url) => url.startsWith("http://rebind.example")), false);
 });
@@ -57,7 +63,7 @@ test("refuses a redirect onto a link-local address", async () => {
       headers: { location: "http://169.254.169.254/latest/" },
     }),
   });
-  const response = await handlePreview(new Request("https://worker.test/api/preview?url=https://example.com/go"), { fetch });
+  const response = await handlePreview(siteRequest("https://worker.test/api/preview?url=https://example.com/go"), { fetch });
   assert.equal(response.status, 400);
   const body = await response.json();
   assert.equal(body.error, "That host cannot be fetched.");
@@ -73,7 +79,7 @@ test("follows a redirect to another public page", async () => {
     }),
     "https://example.com/new": html("<title>Moved</title><meta charset=\"utf-8\">"),
   });
-  const response = await handlePreview(new Request("https://worker.test/api/preview?url=https://example.com/old"), { fetch });
+  const response = await handlePreview(siteRequest("https://worker.test/api/preview?url=https://example.com/old"), { fetch });
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.finalUrl, "https://example.com/new");
@@ -82,24 +88,59 @@ test("follows a redirect to another public page", async () => {
 });
 
 test("reports an empty URL and a missing page", async () => {
-  const empty = await handlePreview(new Request("https://worker.test/api/preview?url="));
+  const empty = await handlePreview(siteRequest("https://worker.test/api/preview?url="));
   assert.equal(empty.status, 400);
   assert.equal((await empty.json()).error, "A URL was not provided.");
 
-  const missingParam = await handlePreview(new Request("https://worker.test/api/preview"));
+  const missingParam = await handlePreview(siteRequest("https://worker.test/api/preview"));
   assert.equal(missingParam.status, 400);
 
   const { fetch } = mockFetch({
     "https://cloudflare-dns.com/dns-query": dns("93.184.216.34"),
     "https://example.com/missing": new Response("nope", { status: 404, headers: { "content-type": "text/html" } }),
   });
-  const missing = await handlePreview(new Request("https://worker.test/api/preview?url=https://example.com/missing"), { fetch });
+  const missing = await handlePreview(siteRequest("https://worker.test/api/preview?url=https://example.com/missing"), { fetch });
   assert.equal(missing.status, 404);
   assert.equal((await missing.json()).error, "Page not found.");
 });
 
+test("rejects a caller that is not the website", async () => {
+  const foreign = await handlePreview(new Request("https://worker.test/api/preview?url=https://example.com", {
+    headers: { origin: "https://example.com" },
+  }));
+  assert.equal(foreign.status, 403);
+  assert.equal(foreign.headers.get("access-control-allow-origin"), null);
+
+  const missing = await handlePreview(new Request("https://worker.test/api/preview?url=https://example.com"));
+  assert.equal(missing.status, 403);
+
+  const localAgainstLive = await handlePreview(new Request("https://worker.test/api/preview?url=", {
+    headers: { origin: "http://127.0.0.1:8000" },
+  }));
+  assert.equal(localAgainstLive.status, 403);
+});
+
+test("accepts the website and a local page calling a local worker", async () => {
+  const site = await handlePreview(new Request("https://worker.test/api/preview?url=", {
+    headers: { origin: "https://www.opengraphtester.com" },
+  }));
+  assert.equal(site.status, 400);
+  assert.equal(site.headers.get("access-control-allow-origin"), "https://www.opengraphtester.com");
+
+  const referred = await handlePreview(new Request("https://worker.test/api/preview?url=", {
+    headers: { referer: "https://opengraphtester.com/preview/" },
+  }));
+  assert.equal(referred.status, 400);
+
+  const local = await handlePreview(new Request("http://127.0.0.1:8787/api/preview?url=", {
+    headers: { origin: "http://localhost:8000" },
+  }));
+  assert.equal(local.status, 400);
+  assert.equal(local.headers.get("access-control-allow-origin"), "http://localhost:8000");
+});
+
 test("the worker entry routes the preview and leaves other paths alone", async () => {
-  const preview = await worker.fetch(new Request("https://worker.test/api/preview"));
+  const preview = await worker.fetch(siteRequest("https://worker.test/api/preview"));
   assert.equal(preview.status, 400);
 
   const other = await worker.fetch(new Request("https://worker.test/"));

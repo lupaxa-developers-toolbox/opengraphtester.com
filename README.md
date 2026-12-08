@@ -35,6 +35,12 @@ worker origin, with no trailing slash.
 
 ## What the Worker Does
 
+The live worker answers only a browser on `https://opengraphtester.com` or
+`https://www.opengraphtester.com`. Another website cannot call it. A program
+that sets its own `Origin` header still can. When the worker is running on
+your own machine, a page at `localhost` or `127.0.0.1` can call that local
+worker.
+
 `GET /api/preview?url=` fetches the page and returns JSON: the final URL
 after redirects, the document title and description, and every Open Graph
 and Twitter Card tag. Each tag has the attribute it was read from
